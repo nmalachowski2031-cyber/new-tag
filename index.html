@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tag Game</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+    }
+
+    canvas {
+      display: block;
+      background: transparent;
+    }
+  </style>
+</head>
+<body>
+  anvas id="game"></canvas>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const idleFrames = [
+      "player_idle_1.png",
+      "player_idle_2.png"
+    ];
+
+    const player = {
+      x: canvas.width / 2,
+      y: canvas.height / 2,
+      w: 160,
+      h: 140,
+      speed: 4,
+      frameIndex: 0,
+      frameTimer: 0,
+      tagged: false
+    };
+
+    const ai = {
+      x: 100,
+      y: 100,
+      w: 160,
+      h: 140,
+      speed: 2.2,
+      tagged: true
+    };
+
+    const keys = {};
+    window.addEventListener("keydown", e => keys[e.key.toLowerCase()] = true);
+    window.addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+
+    const images = idleFrames.map(src => {
+      const img = new Image();
+      img.src = src;
+      return img;
+    });
+
+    function hit(a, b) {
+      return a.x < b.x + b.w &&
+             a.x + a.w > b.x &&
+             a.y < b.y + b.h &&
+             a.y + a.h > b.y;
+    }
+
+    function update() {
+      let moving = false;
+
+      if (keys["arrowleft"] || keys["a"]) { player.x -= player.speed; moving = true; }
+      if (keys["arrowright"] || keys["d"]) { player.x += player.speed; moving = true; }
+      if (keys["arrowup"] || keys["w"]) { player.y -= player.speed; moving = true; }
+      if (keys["arrowdown"] || keys["s"]) { player.y += player.speed; moving = true; }
+
+      player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+      player.y = Math.max(0, Math.min(canvas.height - player.h, player.y));
+
+      if (!moving) {
+        player.frameTimer++;
+        if (player.frameTimer >= 60) {
+          player.frameTimer = 0;
+          player.frameIndex = (player.frameIndex + 1) % images.length;
+        }
+      } else {
+        player.frameTimer = 0;
+      }
+
+      const dx = player.x - ai.x;
+      const dy = player.y - ai.y;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      ai.x += (dx / dist) * ai.speed;
+      ai.y += (dy / dist) * ai.speed;
+
+      if (hit(player, ai)) {
+        ai.tagged = false;
+        player.tagged = true;
+      }
+    }
+
+    function drawCharacter(img, x, y, w, h) {
+      if (img && img.complete) {
+        ctx.drawImage(img, x, y, w, h);
+      }
+    }
+
+    function loop() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      update();
+
+      drawCharacter(images[player.frameIndex], player.x, player.y, player.w, player.h);
+      drawCharacter(images[0], ai.x, ai.y, ai.w, ai.h);
+
+      requestAnimationFrame(loop);
+    }
+
+    images[0].onload = () => {
+      if (images[1].complete) loop();
+    };
+    images[1].onload = () => {
+      if (images[0].complete) loop();
+    };
+  </script>
+</body>
+</html>
